@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Mini Hub</title>
+<style>
+:root{--bg:#f4f5fb;--card:#ffffffcc;--text:#1b1d2a;--mute:#6a6f85;--acc:#6c5ce7;--acc2:#00cec9;--bd:#0000001a;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f1020;--card:#1a1c33cc;--text:#eef0ff;--mute:#9aa0c0;--bd:#ffffff1f}}
+:root[data-theme="dark"]{--bg:#0f1020;--card:#1a1c33cc;--text:#eef0ff;--mute:#9aa0c0;--bd:#ffffff1f}
+*{box-sizing:border-box}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;min-height:100vh}
+canvas#bg{position:fixed;inset:0;width:100%;height:100%;z-index:0}
+main{position:relative;z-index:1;max-width:560px;margin:0 auto;padding:16px}
+header{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
+h1{font-size:1.5rem;margin:0;background:linear-gradient(90deg,var(--acc),var(--acc2));-webkit-background-clip:text;background-clip:text;color:transparent}
+button{font:inherit;cursor:pointer;border:1px solid var(--bd);background:var(--card);color:var(--text);border-radius:12px;padding:9px 14px}
+button.p{background:linear-gradient(90deg,var(--acc),var(--acc2));color:#fff;border:0}
+nav{display:flex;gap:6px;overflow-x:auto;padding-bottom:8px}
+nav button{white-space:nowrap}
+nav button.on{background:var(--acc);color:#fff;border-color:transparent}
+.card{background:var(--card);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1px solid var(--bd);border-radius:18px;padding:16px;margin-top:8px}
+input,textarea{font:inherit;width:100%;background:transparent;color:var(--text);border:1px solid var(--bd);border-radius:12px;padding:10px}
+textarea{min-height:200px;resize:vertical}
+.row{display:flex;gap:8px}
+ul{list-style:none;padding:0;margin:12px 0 0}
+li{display:flex;align-items:center;gap:10px;padding:10px 4px;border-bottom:1px solid var(--bd)}
+li.d span{text-decoration:line-through;color:var(--mute)}
+li span{flex:1}
+.big{font-size:3.4rem;text-align:center;font-weight:700;font-variant-numeric:tabular-nums;margin:8px 0}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.grid button{padding:16px 0;font-size:1.15rem}
+.disp{text-align:right;font-size:2rem;padding:10px;min-height:56px;overflow-x:auto;white-space:nowrap}
+.mute{color:var(--mute);font-size:.9rem;text-align:center}
+.tap{width:100%;height:160px;font-size:1.4rem;border-radius:20px}
+.bar{height:8px;background:var(--bd);border-radius:8px;overflow:hidden;margin-top:8px}
+.bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--acc),var(--acc2));transition:width .3s}
+.hide{display:none}
+.art{width:44px;height:44px;border-radius:10px;object-fit:cover;background:var(--bd);flex:none}
+.trk{cursor:pointer;border-radius:10px}.trk.now{background:var(--bd)}.trk span{min-width:0}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}.chips button{padding:6px 10px;font-size:.85rem}
+.np{margin-top:12px;padding-top:12px;border-top:1px solid var(--bd)}
+</style>
+</head>
+<body>
+<canvas id="bg"></canvas>
+<main>
+<header><h1>✨ Mini Hub</h1><button id="theme" aria-label="Tukar tema">🌓</button></header>
+<nav id="tabs"></nav>
+<div id="v"></div>
+<p class="mute" id="clock"></p>
+</main>
+<script>
+const $=s=>document.querySelector(s);
+const store={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+const esc=s=>s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+// Tema
+const root=document.documentElement;
+const t0=store.get('theme',null);if(t0)root.dataset.theme=t0;
+$('#theme').onclick=()=>{const dark=root.dataset.theme?root.dataset.theme==='dark':matchMedia('(prefers-color-scheme:dark)').matches;root.dataset.theme=dark?'light':'dark';store.set('theme',root.dataset.theme)};
+
+// Jam
+setInterval(()=>{$('#clock').textContent=new Date().toLocaleString('ms-MY')},1000);
+
+// Latar zarah
+const cv=$('#bg'),cx=cv.getContext('2d');let P=[],mx=-999,my=-999;
+function rs(){cv.width=innerWidth;cv.height=innerHeight;P=Array.from({length:Math.min(70,innerWidth/10|0)},()=>({x:Math.random()*cv.width,y:Math.random()*cv.height,vx:(Math.random()-.5)*.6,vy:(Math.random()-.5)*.6}))}
+addEventListener('resize',rs);rs();
+addEventListener('pointermove',e=>{mx=e.clientX;my=e.clientY});
+(function loop(){cx.clearRect(0,0,cv.width,cv.height);const c=getComputedStyle(root).getPropertyValue('--acc').trim()||'#6c5ce7';cx.fillStyle=c;cx.strokeStyle=c;
+for(const p of P){p.x+=p.vx;p.y+=p.vy;if(p.x<0||p.x>cv.width)p.vx*=-1;if(p.y<0||p.y>cv.height)p.vy*=-1;cx.globalAlpha=.5;cx.beginPath();cx.arc(p.x,p.y,2,0,7);cx.fill();
+for(const q of P){const d=Math.hypot(p.x-q.x,p.y-q.y);if(d<100){cx.globalAlpha=(1-d/100)*.25;cx.beginPath();cx.moveTo(p.x,p.y);cx.lineTo(q.x,q.y);cx.stroke()}}
+const dm=Math.hypot(p.x-mx,p.y-my);if(dm<140){cx.globalAlpha=.5;cx.beginPath();cx.moveTo(p.x,p.y);cx.lineTo(mx,my);cx.stroke()}}
+requestAnimationFrame(loop)})();
+
+// Tab
+const views={};let timers=[];
+const names={music:'🎵 Muzik',todo:'✅ Tugasan',pomo:'⏱️ Pomodoro',calc:'🧮 Kalkulator',note:'📝 Nota',game:'🎯 Game',pass:'🔐 Kata Laluan'};
+Object.keys(names).forEach(k=>{const b=document.createElement('button');b.textContent=names[k];b.dataset.k=k;b.onclick=()=>show(k);$('#tabs').appendChild(b)});
+function show(k){timers.forEach(clearInterval);timers=[];document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.k===k));$('#v').innerHTML='<div class="card"></div>';views[k]($('#v .card'));store.set('tab',k)}
+
+// Tugasan
+views.todo=el=>{let L=store.get('todos',[]);
+el.innerHTML='<div class="row"><input id="ti" placeholder="Tambah tugasan..."><button class="p" id="ta">+</button></div><div class="bar"><i id="pb"></i></div><ul id="tl"></ul>';
+const draw=()=>{store.set('todos',L);$('#tl').innerHTML=L.map((t,i)=>`<li class="${t.d?'d':''}"><input type="checkbox" style="width:auto" ${t.d?'checked':''} data-i="${i}"><span>${esc(t.t)}</span><button data-x="${i}">🗑️</button></li>`).join('')||'<p class="mute">Tiada tugasan lagi 🎉</p>';
+$('#pb').style.width=(L.length?L.filter(t=>t.d).length/L.length*100:0)+'%'};
+const add=()=>{const v=$('#ti').value.trim();if(v){L.push({t:v,d:false});$('#ti').value='';draw()}};
+$('#ta').onclick=add;$('#ti').onkeydown=e=>{if(e.key==='Enter')add()};
+$('#tl').onclick=e=>{const i=e.target.dataset.i,x=e.target.dataset.x;if(i!==undefined){L[i].d=e.target.checked;draw()}if(x!==undefined){L.splice(x,1);draw()}};draw()};
+
+// Pomodoro
+views.pomo=el=>{let mode=25,left=25*60,run=false;
+el.innerHTML='<div class="row"><button data-m="25">Fokus 25</button><button data-m="5">Rehat 5</button><button data-m="15">Rehat 15</button></div><div class="big" id="pt"></div><div class="row"><button class="p" id="ps" style="flex:1">Mula</button><button id="pr">Reset</button></div><p class="mute" id="pc"></p>';
+const fmt=()=>{$('#pt').textContent=String(left/60|0).padStart(2,'0')+':'+String(left%60).padStart(2,'0')};
+const done=store.get('pdone',0);$('#pc').textContent='Sesi fokus siap: '+done;fmt();
+timers.push(setInterval(()=>{if(!run)return;left--;fmt();if(left<=0){run=false;$('#ps').textContent='Mula';if(mode===25){store.set('pdone',store.get('pdone',0)+1)}try{navigator.vibrate&&navigator.vibrate(300)}catch(e){}alert('Masa tamat! ⏰');left=mode*60;fmt()}},1000));
+$('#ps').onclick=()=>{run=!run;$('#ps').textContent=run?'Jeda':'Mula'};
+$('#pr').onclick=()=>{run=false;left=mode*60;fmt();$('#ps').textContent='Mula'};
+el.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{mode=+b.dataset.m;left=mode*60;run=false;$('#ps').textContent='Mula';fmt()})};
+
+// Kalkulator
+views.calc=el=>{let s='';const keys='C ( ) /|7|8|9|*|4|5|6|-|1|2|3|+|0|.|⌫|='.split(/[ |]/);
+el.innerHTML='<div class="disp" id="cd">0</div><div class="grid" id="cg"></div>';
+$('#cg').innerHTML=keys.map(k=>`<button ${k==='='?'class="p"':''}>${k}</button>`).join('');
+$('#cg').onclick=e=>{const k=e.target.textContent;if(e.target.tagName!=='BUTTON')return;
+if(k==='C')s='';else if(k==='⌫')s=s.slice(0,-1);else if(k==='='){try{if(!/^[\d+\-*/().\s]+$/.test(s))throw 0;const r=Function('"use strict";return ('+s+')')();s=String(+r.toFixed(10))}catch(x){s='Ralat'}}else{if(s==='Ralat')s='';s+=k}
+$('#cd').textContent=s||'0'}};
+
+// Nota
+views.note=el=>{el.innerHTML='<textarea id="nt" placeholder="Tulis nota di sini... (disimpan automatik)"></textarea><p class="mute" id="nc"></p><button id="nd">⬇️ Muat turun .txt</button>';
+const ta=$('#nt');ta.value=store.get('note','');const c=()=>$('#nc').textContent=ta.value.length+' aksara, '+(ta.value.trim()?ta.value.trim().split(/\s+/).length:0)+' perkataan';c();
+ta.oninput=()=>{store.set('note',ta.value);c()};
+$('#nd').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([ta.value],{type:'text/plain'}));a.download='nota.txt';a.click()}};
+
+// Game
+views.game=el=>{let n=0,t=10,on=false,hi=store.get('hi',0);
+el.innerHTML='<p class="mute" id="gi">Tekan butang untuk mula — 10 saat!</p><div class="big" id="gn">0</div><button class="p tap" id="gb">TEKAN!</button><p class="mute">Rekod terbaik: <b id="gh">'+hi+'</b></p>';
+$('#gb').onclick=()=>{if(!on){on=true;n=0;t=10;const iv=setInterval(()=>{t--;$('#gi').textContent='Masa: '+t+'s';if(t<=0){clearInterval(iv);on=false;if(n>hi){hi=n;store.set('hi',hi);$('#gh').textContent=hi}$('#gi').textContent='Tamat! Skor: '+n+' 🎉 Tekan untuk main lagi'}},1000);timers.push(iv)}if(on){n++;$('#gn').textContent=n}}};
+
+// Kata laluan
+views.pass=el=>{el.innerHTML='<div class="row"><input id="pl" type="range" min="8" max="32" value="16" style="padding:0"><b id="pv">16</b></div><p><label><input type="checkbox" id="ps1" checked style="width:auto"> Simbol</label></p><div class="disp" id="po" style="font-size:1.2rem;word-break:break-all;white-space:normal"></div><div class="row"><button class="p" id="pg" style="flex:1">Jana</button><button id="pcp">Salin</button></div>';
+const gen=()=>{const L=+$('#pl').value;$('#pv').textContent=L;let ch='abcdefghijkmnopqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789';if($('#ps1').checked)ch+='!@#$%^&*-_?';const a=new Uint32Array(L);crypto.getRandomValues(a);$('#po').textContent=[...a].map(x=>ch[x%ch.length]).join('')};
+$('#pg').onclick=gen;$('#pl').oninput=gen;gen();
+$('#pcp').onclick=async()=>{try{await navigator.clipboard.writeText($('#po').textContent);$('#pcp').textContent='Disalin ✓'}catch(e){$('#pcp').textContent='Salin manual'}}};
+
+// Muzik
+const au=new Audio();au.preload='auto';
+const M={lib:[],q:[],i:-1,shuf:false,rep:false};
+const fm=s=>isFinite(s)?(s/60|0)+':'+String(s%60|0).padStart(2,'0'):'0:00';
+function ui(){if(!$('#mt'))return;const t=M.q[M.i];$('#mt').textContent=t?t.title:'Pilih lagu';$('#mar').textContent=t?t.artist:'';$('#mp').textContent=au.paused?'▶️':'⏸️';$('#msf').style.opacity=M.shuf?1:.4;$('#mrp').style.opacity=M.rep?1:.4;const a=$('#mart');a.src=t&&t.art?t.art:'';a.style.visibility=t&&t.art?'visible':'hidden';document.querySelectorAll('.trk').forEach(r=>r.classList.toggle('now',!!t&&r.dataset.id===t.id))}
+function playAt(i,list){if(list)M.q=list;if(!M.q.length)return;M.i=(i+M.q.length)%M.q.length;au.src=M.q[M.i].src;au.play().catch(()=>{});ui()}
+function next(d){if(!M.q.length)return;if(M.shuf&&d>0)playAt(Math.random()*M.q.length|0);else playAt(M.i+d)}
+au.onended=()=>{if(M.rep){au.currentTime=0;au.play()}else next(1)};
+au.ontimeupdate=()=>{const s=$('#msk');if(s&&!s.dataset.d){s.max=au.duration||0;s.value=au.currentTime;$('#mtm').textContent=fm(au.currentTime)+' / '+fm(au.duration)}};
+au.onplay=au.onpause=ui;
+views.music=el=>{let tab='lib',res=[],msg='',cur=[],eng='audius';
+el.innerHTML='<div class="row" id="mtabs"><button data-t="lib">📁 Pustaka</button><button data-t="net">🔎 Cari</button><button data-t="fav">❤️ Suka</button></div><div id="mc" style="margin-top:10px"></div><div class="np"><div class="row" style="align-items:center"><img id="mart" alt="" class="art"><div style="flex:1;min-width:0"><b id="mt"></b><div class="mute" id="mar" style="text-align:left"></div></div></div><input type="range" id="msk" min="0" max="0" step="0.1" value="0" style="padding:0;margin:8px 0 0"><div class="mute" id="mtm">0:00 / 0:00</div><div class="row" style="justify-content:center;align-items:center"><button id="msf">🔀</button><button id="mpv">⏮️</button><button class="p" id="mp">▶️</button><button id="mnx">⏭️</button><button id="mrp">🔁</button></div><input type="range" id="mvl" min="0" max="1" step="0.05" value="'+au.volume+'" style="padding:0;margin-top:8px"></div>';
+const liked=id=>store.get('likes',[]).some(x=>x.id===id);
+const row=(t,i)=>`<li class="trk" data-id="${esc(t.id)}" data-i="${i}"><img class="art" alt="" ${t.art?'src="'+esc(t.art)+'"':'style="visibility:hidden"'}><span><b>${esc(t.title)}</b><br><small class="mute">${esc(t.artist)}</small></span><button data-h="${esc(t.id)}">${liked(t.id)?'❤️':'🤍'}</button></li>`;
+const fill=()=>{const q=(($('#mq')||{}).value||'').toLowerCase();const src=tab==='lib'?M.lib:tab==='fav'?store.get('likes',[]):res;cur=src.filter(t=>tab==='net'||(t.title+t.artist).toLowerCase().includes(q));$('#ml').innerHTML=cur.map(row).join('')||'<p class="mute">'+(msg||'Kosong lagi')+'</p>';ui()};
+const search=async qq=>{const q=(typeof qq==='string'?qq:$('#mq').value).trim();if(!q)return;$('#mq').value=q;msg='Mencari...';res=[];fill();try{if(eng==='audius'){const r=await fetch('https://api.audius.co/v1/tracks/search?limit=30&app_name=MiniHub&query='+encodeURIComponent(q));const j=await r.json();res=(j.data||[]).filter(x=>x.is_streamable!==false).map(x=>({id:'a'+x.id,title:x.title,artist:x.user.name,art:(x.artwork&&x.artwork['150x150'])||'',src:'https://api.audius.co/v1/tracks/'+x.id+'/stream?app_name=MiniHub'}))}else{const r=await fetch('https://itunes.apple.com/search?media=music&entity=song&limit=30&term='+encodeURIComponent(q));const j=await r.json();res=j.results.filter(x=>x.previewUrl).map(x=>({id:'i'+x.trackId,title:x.trackName,artist:x.artistName,art:x.artworkUrl100,src:x.previewUrl}))}msg=res.length?'':'Tiada hasil'}catch(e){msg='Carian online tak boleh di halaman ini. Jalankan versi Termux (localhost) untuk guna ciri ini.'}fill()};
+const draw=()=>{document.querySelectorAll('#mtabs button').forEach(b=>b.classList.toggle('on',b.dataset.t===tab));const mc=$('#mc');
+if(tab==='lib'){mc.innerHTML='<button class="p" id="mf" style="width:100%">➕ Tambah lagu dari telefon</button><input type="file" id="mfi" accept="audio/*" multiple class="hide"><input id="mq" placeholder="Tapis lagu..." style="margin-top:8px"><ul id="ml"></ul>';$('#mf').onclick=()=>$('#mfi').click();$('#mfi').onchange=e=>{[...e.target.files].forEach(f=>{const id='l'+f.name+f.size;if(!M.lib.some(x=>x.id===id))M.lib.push({id,title:f.name.replace(/\.[^.]+$/,''),artist:'Fail tempatan',art:'',src:URL.createObjectURL(f)})});fill()};$('#mq').oninput=fill}
+else if(tab==='net'){mc.innerHTML='<div class="row"><input id="mq" placeholder="Cari lagu / artis..."><button class="p" id="msb">Cari</button></div><div class="row" style="margin-top:8px"><button data-e="audius">🎧 Audius (lagu penuh)</button><button data-e="itunes">🍎 iTunes (30s)</button></div><div class="chips">'+['dj viral tiktok','breakbeat','slowed reverb','dj remix','funkot'].map(c=>'<button data-c="'+c+'">🔥 '+c+'</button>').join('')+'</div><ul id="ml"></ul><div class="card" style="margin-top:12px"><b>▶️ YouTube</b><p class="mute" style="text-align:left">Tampal pautan YouTube untuk main di sini (pemain rasmi).</p><div class="row"><input id="yi" placeholder="https://youtube.com/watch?v=..."><button id="yb">Main</button></div><button id="yo" style="width:100%;margin-top:8px">🔎 Cari di YouTube</button><div id="yf"></div></div>';
+$('#msb').onclick=search;$('#mq').onkeydown=e=>{if(e.key==='Enter')search()};
+const sync=()=>mc.querySelectorAll('[data-e]').forEach(b=>b.classList.toggle('on',b.dataset.e===eng));sync();
+mc.querySelectorAll('[data-e]').forEach(b=>b.onclick=()=>{eng=b.dataset.e;sync()});
+mc.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>search(b.dataset.c));
+$('#yb').onclick=()=>{const m=$('#yi').value.match(/(?:v=|youtu\.be\/|embed\/|shorts\/)([\w-]{11})/);if(!m){$('#yf').innerHTML='<p class="mute">Pautan tak sah</p>';return}au.pause();$('#yf').innerHTML='<iframe src="https://www.youtube-nocookie.com/embed/'+m[1]+'?autoplay=1" allow="autoplay; encrypted-media" allowfullscreen style="width:100%;aspect-ratio:16/9;border:0;border-radius:12px;margin-top:8px"></iframe>'};
+$('#yo').onclick=()=>window.open('https://www.youtube.com/results?search_query='+encodeURIComponent($('#mq').value||'dj viral tiktok'),'_blank','noopener')}
+else{mc.innerHTML='<ul id="ml"></ul>';msg='Belum ada lagu disukai ❤️'}
+fill()};
+$('#mc').onclick=e=>{const h=e.target.closest('[data-h]');if(h){const t=cur.find(x=>x.id===h.dataset.h);let L=store.get('likes',[]);if(L.some(x=>x.id===t.id))L=L.filter(x=>x.id!==t.id);else if(!t.src.startsWith('blob:'))L.push(t);store.set('likes',L);fill();return}const li=e.target.closest('.trk');if(li)playAt(+li.dataset.i,cur)};
+$('#mtabs').onclick=e=>{if(e.target.dataset.t){tab=e.target.dataset.t;draw()}};
+$('#mp').onclick=()=>{if(M.i<0)playAt(0,cur.length?cur:M.lib);else au.paused?au.play():au.pause()};
+$('#mnx').onclick=()=>next(1);$('#mpv').onclick=()=>next(-1);
+$('#msf').onclick=()=>{M.shuf=!M.shuf;ui()};$('#mrp').onclick=()=>{M.rep=!M.rep;ui()};
+$('#mvl').oninput=e=>{au.volume=+e.target.value};
+const sk=$('#msk');sk.oninput=()=>{sk.dataset.d=1};sk.onchange=()=>{au.currentTime=+sk.value;delete sk.dataset.d};
+draw()};
+
+show(store.get('tab','music'));
+</script>
+</body>
+</html>
